@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import type { Request, Response } from 'express';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
@@ -170,6 +171,15 @@ function getAiClient(): GoogleGenAI | null {
 async function createApp() {
   const app = express();
   app.use(express.json({ limit: '64kb' }));
+
+  app.get('/download/greenpick-github.zip', (_req: Request, res: Response) => {
+    const zipPath = path.resolve(__dirname, 'greenpick-github.zip');
+    if (!fs.existsSync(zipPath)) {
+      res.status(404).send('Archive not found');
+      return;
+    }
+    res.download(zipPath, 'greenpick-github.zip');
+  });
 
   app.post('/api/chat', async (req: Request, res: Response) => {
     try {
