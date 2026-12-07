@@ -24,26 +24,26 @@
 <style>
 /* Layout: 데이터 도구형 — 고정 헤더(탭) → 필터 바 → 카드 그리드, 하단 고정 비교함 */
 :root{
-  --bg:#F7FCFB; --surface:#FFFFFF; --surface-2:#EDF6F4; --fg:#1B2A27; --muted:#5A6B67; --line:#DCEAE6;
-  --green:#2EC4A6; --green-ink:#0E8F76; --green-soft:#DDF5EF; --on-green:#063A30;
-  --mustard:#E2A93B; --mustard-ink:#8A5C05; --mustard-soft:#FAEFD6;
-  --gA:#0E9478; --gB:#45AE97; --gC:#8FB39C; --gD:#A39C8A; --gE:#8B8C88;
-  --danger:#B4452F; --shadow:0 1px 2px rgba(30,41,37,.06),0 4px 14px rgba(30,41,37,.06);
+  --bg:#F8FAF7; --surface:#FFFFFF; --surface-2:#EEF3EC; --fg:#1B2620; --muted:#5F6F66; --line:#DFE7DE;
+  --green:#2D6A4F; --green-ink:#235A42; --green-soft:#E6F2EB; --on-green:#FFFFFF;
+  --mustard:#E5A93C; --mustard-ink:#9A6208; --mustard-soft:#FEF4DF;
+  --gA:#1F6E50; --gB:#40916C; --gC:#74A882; --gD:#C9934B; --gE:#9E8279;
+  --danger:#C94A3D; --shadow:0 2px 6px rgba(27,38,32,.05),0 8px 20px rgba(27,38,32,.05);
   --f-body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
   --f-num:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#121A19; --surface:#1A2422; --surface-2:#212D2B; --fg:#E6EEEC; --muted:#9AABA7; --line:#2C3B38;
-  --green:#3FD1B2; --green-ink:#5FDCC0; --green-soft:#173530; --on-green:#06302A;
-  --mustard:#E8B455; --mustard-ink:#F0C670; --mustard-soft:#33291A;
-  --gA:#1FA587; --gB:#4FB29C; --gC:#8AAE97; --gD:#8F897A; --gE:#75766F;
-  --danger:#E07A63; --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.25); color-scheme:dark}}
+  --bg:#101713; --surface:#17211B; --surface-2:#202D25; --fg:#ECF2EE; --muted:#99ACA1; --line:#2A3830;
+  --green:#52B788; --green-ink:#74C69D; --green-soft:#1B3327; --on-green:#072216;
+  --mustard:#F0BA58; --mustard-ink:#F7CF7C; --mustard-soft:#332917;
+  --gA:#2D8A65; --gB:#4FA37F; --gC:#7CAE8A; --gD:#D19D56; --gE:#A68B82;
+  --danger:#E87C70; --shadow:0 2px 6px rgba(0,0,0,.32),0 8px 20px rgba(0,0,0,.28); color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#121A19; --surface:#1A2422; --surface-2:#212D2B; --fg:#E6EEEC; --muted:#9AABA7; --line:#2C3B38;
-  --green:#3FD1B2; --green-ink:#5FDCC0; --green-soft:#173530; --on-green:#06302A;
-  --mustard:#E8B455; --mustard-ink:#F0C670; --mustard-soft:#33291A;
-  --gA:#1FA587; --gB:#4FB29C; --gC:#8AAE97; --gD:#8F897A; --gE:#75766F;
-  --danger:#E07A63; --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.25); color-scheme:dark}
+  --bg:#101713; --surface:#17211B; --surface-2:#202D25; --fg:#ECF2EE; --muted:#99ACA1; --line:#2A3830;
+  --green:#52B788; --green-ink:#74C69D; --green-soft:#1B3327; --on-green:#072216;
+  --mustard:#F0BA58; --mustard-ink:#F7CF7C; --mustard-soft:#332917;
+  --gA:#2D8A65; --gB:#4FA37F; --gC:#7CAE8A; --gD:#D19D56; --gE:#A68B82;
+  --danger:#E87C70; --shadow:0 2px 6px rgba(0,0,0,.32),0 8px 20px rgba(0,0,0,.28); color-scheme:dark}
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}

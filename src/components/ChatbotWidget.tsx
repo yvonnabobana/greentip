@@ -194,16 +194,16 @@ export default function ChatbotWidget({ compareBarOpen }: ChatbotWidgetProps) {
       {isOpen && (
         <section
           aria-label="그린픽 안내 챗봇"
-          className={`fixed left-3 right-3 sm:left-auto sm:right-5 ${panelBottomClass} z-50 flex flex-col sm:w-[370px] h-[min(520px,calc(100dvh-110px))] rounded-2xl border border-[#DCEAE6] dark:border-[#2C3B38] bg-white dark:bg-[#1A2422] text-[#1B2A27] dark:text-[#E6EEEC] shadow-[0_12px_36px_rgba(27,42,39,0.18)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] overflow-hidden transition-[bottom] duration-200`}
+          className={`fixed left-3 right-3 sm:left-auto sm:right-5 ${panelBottomClass} z-50 flex flex-col sm:w-[370px] h-[min(520px,calc(100dvh-110px))] rounded-2xl border border-[#DFE7DE] dark:border-[#2A3830] bg-white dark:bg-[#17211B] text-[#1B2620] dark:text-[#ECF2EE] shadow-[0_14px_38px_rgba(27,38,32,0.16)] dark:shadow-[0_16px_42px_rgba(0,0,0,0.48)] overflow-hidden transition-[bottom] duration-200`}
         >
-          <div className="flex items-center justify-between gap-3 px-4 py-3.5 bg-[#2EC4A6] dark:bg-[#3FD1B2] text-[#063A30] dark:text-[#06302A]">
+          <div className="flex items-center justify-between gap-3 px-4 py-3.5 bg-[#2D6A4F] dark:bg-[#52B788] text-white dark:text-[#072216]">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-7 h-7 rounded-lg bg-[#063A30]/12 flex items-center justify-center shrink-0">
+              <div className="w-7 h-7 rounded-lg bg-white/15 dark:bg-[#072216]/12 flex items-center justify-center shrink-0">
                 <MessageCircle className="w-4 h-4" />
               </div>
               <div className="leading-tight min-w-0">
                 <h2 className="text-[15px] font-bold tracking-tight truncate">그린픽 안내 챗봇</h2>
-                <p className="text-[11px] font-medium opacity-80 truncate">
+                <p className="text-[11px] font-medium opacity-85 truncate">
                   제품 비교 · 등급 기준 · 자가진단 안내
                 </p>
               </div>
@@ -212,14 +212,14 @@ export default function ChatbotWidget({ compareBarOpen }: ChatbotWidgetProps) {
               type="button"
               onClick={() => setIsOpen(false)}
               aria-label="챗봇 닫기"
-              className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/10 transition-colors cursor-pointer shrink-0"
+              className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-white/15 dark:hover:bg-black/10 transition-colors cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
           <div
-            className="flex-1 overflow-y-auto px-3.5 py-4 space-y-3 bg-[#F7FCFB] dark:bg-[#121A19]"
+            className="flex-1 overflow-y-auto px-3.5 py-4 space-y-3 bg-[#F8FAF7] dark:bg-[#101713]"
             role="log"
             aria-live="polite"
           >
@@ -233,10 +233,10 @@ export default function ChatbotWidget({ compareBarOpen }: ChatbotWidgetProps) {
                   <div
                     className={`max-w-[84%] rounded-2xl px-3.5 py-2.5 text-[14px] leading-[1.55] whitespace-pre-wrap break-words ${
                       isUser
-                        ? 'bg-[#2EC4A6] dark:bg-[#3FD1B2] text-[#063A30] dark:text-[#06302A] font-medium rounded-br-sm'
+                        ? 'bg-[#2D6A4F] dark:bg-[#52B788] text-white dark:text-[#072216] font-medium rounded-br-sm'
                         : msg.isError
-                          ? 'bg-[#FFF5F2] dark:bg-[#2F1E1B] border border-[#E8C5BC] dark:border-[#5C342B] text-[#B4452F] dark:text-[#E07A63] rounded-bl-sm'
-                          : 'bg-white dark:bg-[#1A2422] border border-[#DCEAE6] dark:border-[#2C3B38] text-[#1B2A27] dark:text-[#E6EEEC] rounded-bl-sm shadow-[0_1px_2px_rgba(27,42,39,0.05)]'
+                          ? 'bg-[#FFF5F3] dark:bg-[#2F1E1C] border border-[#EBC7C2] dark:border-[#5C3430] text-[#C94A3D] dark:text-[#E87C70] rounded-bl-sm'
+                          : 'bg-white dark:bg-[#17211B] border border-[#DFE7DE] dark:border-[#2A3830] text-[#1B2620] dark:text-[#ECF2EE] rounded-bl-sm shadow-[0_1px_2px_rgba(27,38,32,0.05)]'
                     }`}
                   >
                     {msg.text}
@@ -247,7 +247,7 @@ export default function ChatbotWidget({ compareBarOpen }: ChatbotWidgetProps) {
 
             {isLoading && (
               <div className="flex justify-start">
-                <div className="max-w-[84%] rounded-2xl rounded-bl-sm px-3.5 py-2.5 text-[14px] leading-[1.55] bg-white dark:bg-[#1A2422] border border-[#DCEAE6] dark:border-[#2C3B38] text-[#5A6B67] dark:text-[#9AABA7] shadow-[0_1px_2px_rgba(27,42,39,0.05)]">
+                <div className="max-w-[84%] rounded-2xl rounded-bl-sm px-3.5 py-2.5 text-[14px] leading-[1.55] bg-white dark:bg-[#17211B] border border-[#DFE7DE] dark:border-[#2A3830] text-[#5F6F66] dark:text-[#99ACA1] shadow-[0_1px_2px_rgba(27,38,32,0.05)]">
                   답변을 준비하고 있어요…
                 </div>
               </div>
@@ -258,7 +258,7 @@ export default function ChatbotWidget({ compareBarOpen }: ChatbotWidgetProps) {
 
           <form
             onSubmit={handleSubmit}
-            className="flex items-center gap-2 p-2.5 border-t border-[#DCEAE6] dark:border-[#2C3B38] bg-white dark:bg-[#1A2422]"
+            className="flex items-center gap-2 p-2.5 border-t border-[#DFE7DE] dark:border-[#2A3830] bg-white dark:bg-[#17211B]"
           >
             <input
               ref={inputRef}
@@ -268,13 +268,13 @@ export default function ChatbotWidget({ compareBarOpen }: ChatbotWidgetProps) {
               onKeyDown={handleKeyDown}
               placeholder="궁금한 점을 입력해 주세요"
               aria-label="챗봇 메시지 입력"
-              className="flex-1 min-w-0 h-10 px-3.5 rounded-xl border border-[#DCEAE6] dark:border-[#2C3B38] bg-[#F7FCFB] dark:bg-[#121A19] text-[14px] text-[#1B2A27] dark:text-[#E6EEEC] placeholder:text-[#5A6B67] dark:placeholder:text-[#9AABA7] focus:outline-none focus:ring-2 focus:ring-[#2EC4A6] dark:focus:ring-[#3FD1B2]"
+              className="flex-1 min-w-0 h-10 px-3.5 rounded-xl border border-[#DFE7DE] dark:border-[#2A3830] bg-[#F8FAF7] dark:bg-[#101713] text-[14px] text-[#1B2620] dark:text-[#ECF2EE] placeholder:text-[#5F6F66] dark:placeholder:text-[#99ACA1] focus:outline-none focus:ring-2 focus:ring-[#2D6A4F] dark:focus:ring-[#52B788]"
             />
             <button
               type="submit"
               disabled={isLoading || !input.trim()}
               aria-label="전송"
-              className="h-10 px-3.5 rounded-xl bg-[#2EC4A6] dark:bg-[#3FD1B2] text-[#063A30] dark:text-[#06302A] font-semibold text-[14px] flex items-center gap-1.5 hover:brightness-105 active:scale-[0.98] transition disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer shrink-0"
+              className="h-10 px-3.5 rounded-xl bg-[#2D6A4F] dark:bg-[#52B788] text-white dark:text-[#072216] font-semibold text-[14px] flex items-center gap-1.5 hover:brightness-110 active:scale-[0.98] transition disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer shrink-0"
             >
               <span>전송</span>
               <Send className="w-3.5 h-3.5" />
@@ -288,7 +288,7 @@ export default function ChatbotWidget({ compareBarOpen }: ChatbotWidgetProps) {
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
         aria-label={isOpen ? '챗봇 닫기' : '챗봇 열기'}
-        className={`fixed right-4 sm:right-5 ${bottomOffsetClass} z-50 h-12 px-4 rounded-full bg-[#2EC4A6] dark:bg-[#3FD1B2] text-[#063A30] dark:text-[#06302A] font-bold text-[14px] shadow-[0_6px_20px_rgba(14,143,118,0.32)] dark:shadow-[0_6px_22px_rgba(0,0,0,0.45)] flex items-center gap-2 hover:brightness-105 active:scale-[0.97] transition-[bottom,transform,filter] duration-200 cursor-pointer`}
+        className={`fixed right-4 sm:right-5 ${bottomOffsetClass} z-50 h-12 px-4 rounded-full bg-[#2D6A4F] dark:bg-[#52B788] text-white dark:text-[#072216] font-bold text-[14px] shadow-[0_6px_20px_rgba(45,106,79,0.34)] dark:shadow-[0_6px_22px_rgba(0,0,0,0.48)] flex items-center gap-2 hover:brightness-110 active:scale-[0.97] transition-[bottom,transform,filter] duration-200 cursor-pointer`}
       >
         {isOpen ? <X className="w-4 h-4" /> : <MessageCircle className="w-4 h-4" />}
         <span>챗봇</span>
