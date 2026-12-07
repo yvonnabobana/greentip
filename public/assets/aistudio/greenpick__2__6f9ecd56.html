@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>그린픽 GreenPick</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<!--
+  그린픽(GreenPick) — 화장품 친환경 지수 비교 서비스 (바이브 코딩 수업 실습용 단일 페이지)
+  기능 목록
+  0. 소개 탭: 첫 화면. 카테고리별 가성비 환경지수 TOP3 미리보기, 평가 방식, 소비자·브랜드 시작 버튼, 주소 해시(#intro #consumer #brand)로 화면 전환
+  1. 소비자 탭: 카테고리·최대 가격·등급·검색 필터, 정렬(환경점수순/가격낮은순/가성비 환경지수순)
+  2. 제품 카드: 종합 등급 배지, 원료·제조·유통·폐기 4단계 미니 막대, 가성비 환경지수(1만 원당 환경점수)
+  3. 비교함: 최대 3개 담기, 비교 모달에서 단계별 최고점·가성비 최고 제품 강조
+  4. 모의 구매: 등급별 그린 포인트 적립(A 300 / B 200 / C 100 / D·E 50), 1,000P마다 할인 쿠폰 단계
+  5. 브랜드 탭: 환경성 자가진단 체크리스트 → 실시간 점수·등급·카테고리 평균 대비 강점 → 입점 등록
+  6. 저장: localStorage(greenpick_points / greenpick_compare / greenpick_brand_products),
+     localStorage를 쓸 수 없는 환경(구글 Colab 출력창 등)에서는 메모리 변수로 동작
+  ※ 제품·브랜드·점수·가중치는 모두 수업용 가정 데이터입니다.
+-->
+<style>
+/* Layout: 데이터 도구형 — 고정 헤더(탭) → 필터 바 → 카드 그리드, 하단 고정 비교함 */
+:root{
+  --bg:#F7FCFB; --surface:#FFFFFF; --surface-2:#EDF6F4; --fg:#1B2A27; --muted:#5A6B67; --line:#DCEAE6;
+  --green:#2EC4A6; --green-ink:#0E8F76; --green-soft:#DDF5EF; --on-green:#063A30;
+  --mustard:#E2A93B; --mustard-ink:#8A5C05; --mustard-soft:#FAEFD6;
+  --gA:#0E9478; --gB:#45AE97; --gC:#8FB39C; --gD:#A39C8A; --gE:#8B8C88;
+  --danger:#B4452F; --shadow:0 1px 2px rgba(30,41,37,.06),0 4px 14px rgba(30,41,37,.06);
+  --f-body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --f-num:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#121A19; --surface:#1A2422; --surface-2:#212D2B; --fg:#E6EEEC; --muted:#9AABA7; --line:#2C3B38;
+  --green:#3FD1B2; --green-ink:#5FDCC0; --green-soft:#173530; --on-green:#06302A;
+  --mustard:#E8B455; --mustard-ink:#F0C670; --mustard-soft:#33291A;
+  --gA:#1FA587; --gB:#4FB29C; --gC:#8AAE97; --gD:#8F897A; --gE:#75766F;
+  --danger:#E07A63; --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.25); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121A19; --surface:#1A2422; --surface-2:#212D2B; --fg:#E6EEEC; --muted:#9AABA7; --line:#2C3B38;
+  --green:#3FD1B2; --green-ink:#5FDCC0; --green-soft:#173530; --on-green:#06302A;
+  --mustard:#E8B455; --mustard-ink:#F0C670; --mustard-soft:#33291A;
+  --gA:#1FA587; --gB:#4FB29C; --gC:#8AAE97; --gD:#8F897A; --gE:#75766F;
+  --danger:#E07A63; --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.25); color-scheme:dark}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;padding-bottom:96px}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--mustard);outline-offset:2px}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* Header */
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--surface);border-bottom:1px solid var(--line)}
+.head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-block:12px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;letter-spacing:-.01em}
+.logo-mark{width:30px;height:30px;border-radius:8px;background:var(--green);display:grid;place-items:center;color:var(--on-green);font-family:var(--f-num);font-size:14px}
+.logo small{display:block;font-weight:500;font-size:11px;color:var(--muted);letter-spacing:.06em}
+.tabs{display:flex;background:var(--surface-2);border-radius:10px;padding:3px;gap:2px}
+.tab{border:0;background:none;padding:7px 16px;border-radius:8px;cursor:pointer;font-weight:600;color:var(--muted)}
+.tab[aria-selected="true"]{background:var(--surface);color:var(--green-ink);box-shadow:var(--shadow)}
+.points{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--mustard-soft);color:var(--mustard-ink);padding:6px 12px;border-radius:999px;font-weight:600;font-size:14px}
+.points .dot{width:8px;height:8px;border-radius:50%;background:var(--mustard)}
+
+/* Filters */
+.filters{display:grid;grid-template-columns:2fr 1.2fr 1.6fr 1.6fr 1.4fr;gap:12px;align-items:end;padding-block:18px 8px}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.label{font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.input,.select{height:40px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:0 12px;width:100%}
+.range-row{display:flex;align-items:center;gap:10px;height:40px}
+.range-row input{flex:1;accent-color:var(--green);min-width:0}
+.range-row output{font-size:13px;min-width:70px;text-align:right}
+.grade-checks{display:flex;gap:4px;height:40px;align-items:center}
+.gchk{position:relative}
+.gchk input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.gchk span{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;font-weight:700;font-size:13px;border:1.5px solid var(--line);color:var(--muted);background:var(--surface)}
+.gchk input:checked+span{border-color:transparent;color:#fff}
+.gchk input:focus-visible+span{outline:2px solid var(--mustard);outline-offset:2px}
+
+.statusbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding-block:8px 14px;font-size:13px;color:var(--muted)}
+.coupon{display:flex;align-items:center;gap:10px}
+.coupon-track{width:120px;height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden}
+.coupon-fill{height:100%;background:var(--mustard);transition:width .3s}
+
+/* Cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;transition:box-shadow .2s,border-color .2s}
+.card:hover{box-shadow:var(--shadow)}
+.card.flash{border-color:var(--mustard);box-shadow:0 0 0 3px var(--mustard-soft)}
+.card-top{display:flex;gap:12px;align-items:flex-start}
+.card-title{flex:1;min-width:0}
+.brand{font-size:12px;color:var(--muted)}
+.pname{font-weight:600;font-size:16px;line-height:1.35;margin:1px 0 2px}
+.cat{font-size:12px;color:var(--muted)}
+.badge{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:19px;line-height:1;text-align:center}
+.badge small{display:block;font-family:var(--f-num);font-size:10px;font-weight:500;opacity:.9;margin-top:1px}
+.new-tag{align-self:flex-start;font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--mustard-soft);color:var(--mustard-ink)}
+.bars{display:grid;gap:5px}
+.bar-row{display:grid;grid-template-columns:30px 1fr 26px;gap:8px;align-items:center;font-size:12px;color:var(--muted)}
+.bar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--green-ink);border-radius:3px}
+.bar-row b{font-family:var(--f-num);font-weight:500;color:var(--fg);text-align:right}
+.metrics{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;padding-top:10px;border-top:1px dashed var(--line)}
+.price{font-family:var(--f-num);font-weight:600;font-size:17px}
+.vidx{text-align:right;font-size:11px;color:var(--muted);line-height:1.3}
+.vidx b{display:block;font-family:var(--f-num);font-size:16px;color:var(--mustard-ink)}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{height:38px;border-radius:8px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-weight:600;font-size:14px;padding:0 12px;transition:background .15s}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--green);border-color:var(--green);color:var(--on-green)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.on{background:var(--green-soft);border-color:var(--green-ink);color:var(--green-ink)}
+.btn.ghost{background:none;border-color:transparent;color:var(--muted)}
+.empty{grid-column:1/-1;text-align:center;padding:48px 16px;color:var(--muted);border:1px dashed var(--line);border-radius:12px}
+
+/* Compare bar */
+.cbar{position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.08);padding-bottom:env(safe-area-inset-bottom,0px)}
+.cbar-in{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:10px}
+.cbar-title{font-weight:600}
+.chips{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:0}
+.chip{display:flex;align-items:center;gap:6px;font-size:13px;background:var(--surface-2);border-radius:999px;padding:4px 6px 4px 10px;max-width:220px}
+.chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip button{border:0;background:none;cursor:pointer;color:var(--muted);width:20px;height:20px;border-radius:50%;line-height:1}
+.chip button:hover{background:var(--line)}
+
+/* Modal */
+.overlay{position:fixed;inset:0;z-index:20;background:rgba(10,16,14,.5);display:grid;place-items:center;padding:16px}
+.modal{background:var(--surface);border-radius:14px;width:min(860px,100%);max-height:calc(100% - 32px);overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.modal-head{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface)}
+.modal-head h2{margin:0;font-size:18px}
+.modal-body{padding:16px 20px 20px}
+.ctable-wrap{overflow-x:auto}
+.ctable{width:100%;border-collapse:collapse;min-width:520px}
+.ctable th,.ctable td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle;font-size:14px}
+.ctable thead th{vertical-align:top}
+.ctable th[scope="row"]{color:var(--muted);font-weight:500;width:120px;font-size:13px;white-space:nowrap}
+.cbars{display:flex;align-items:center;gap:8px}
+.cbars .bar{flex:1;height:8px}
+.cbars b{font-family:var(--f-num);font-weight:500;min-width:26px;text-align:right}
+.best .bar i{background:var(--mustard)}
+.best b{color:var(--mustard-ink);font-weight:600}
+.flag{display:inline-block;margin-top:4px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--mustard);color:#2A1E00}
+.note{font-size:13px;color:var(--muted);margin:12px 0 0}
+
+/* Brand tab */
+.brand-layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;padding-block:20px;align-items:start}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px}
+.panel h2{margin:0 0 4px;font-size:18px;text-wrap:balance}
+.panel .sub{margin:0 0 16px;color:var(--muted);font-size:14px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
+.stage{border-top:1px solid var(--line);padding-block:14px 4px}
+.stage-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.stage-head h3{margin:0;font-size:15px}
+.stage-head span{font-family:var(--f-num);font-size:13px;color:var(--green-ink)}
+.check{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer}
+.check:hover{background:var(--surface-2)}
+.check input{width:18px;height:18px;accent-color:var(--green);flex:none}
+.check .pts{margin-left:auto;font-family:var(--f-num);font-size:12px;color:var(--muted)}
+.result{position:sticky;top:calc(env(safe-area-inset-top,0px) + 80px)}
+.gauge-row{display:flex;gap:18px;align-items:center;margin-bottom:16px}
+.gauge{width:112px;height:112px;border-radius:50%;display:grid;place-items:center;flex:none;transition:background .3s}
+.gauge-in{width:86px;height:86px;border-radius:50%;background:var(--surface);display:grid;place-items:center;text-align:center;line-height:1.1}
+.gauge-in b{font-family:var(--f-num);font-size:26px}
+.gauge-in span{font-size:11px;color:var(--muted)}
+.big-grade{font-size:13px;color:var(--muted)}
+.big-grade strong{display:block;font-size:34px;line-height:1.1;color:var(--fg)}
+.insight{background:var(--green-soft);border-radius:10px;padding:12px 14px;font-size:14px;margin:16px 0}
+.err{color:var(--danger);font-size:13px;min-height:1.2em;margin:8px 0 0}
+.hint{font-size:12px;color:var(--muted);margin:10px 0 0}
+
+/* Footer */
+footer{padding-block:28px 12px}
+details{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:0 18px}
+summary{cursor:pointer;padding:14px 0;font-weight:600}
+.crit{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;padding-bottom:18px;font-size:14px}
+.crit h4{margin:0 0 6px;font-size:14px}
+.crit ul{margin:0;padding-left:18px;color:var(--muted)}
+.wtable{border-collapse:collapse;font-size:14px;width:100%}
+.wtable td{padding:4px 0;border-bottom:1px solid var(--line)}
+.wtable td:last-child{text-align:right;font-family:var(--f-num)}
+.foot-row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px;font-size:12px;color:var(--muted)}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:30;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;font-weight:500;box-shadow:var(--shadow);max-width:calc(100% - 32px)}
+
+/* Intro */
+a.logo{color:inherit;text-decoration:none}
+.intro-copy,.demo,.intro-sec,.aud{word-break:keep-all;overflow-wrap:break-word}
+.kicker{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:600;letter-spacing:.06em;color:var(--muted)}
+.kicker::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--green)}
+.intro-hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:32px;align-items:center;padding-block:36px 20px}
+.intro-copy h1{margin:12px 0 14px;font-size:clamp(28px,4.4vw,44px);line-height:1.22;letter-spacing:-.025em;text-wrap:balance;font-weight:700}
+.intro-copy p{margin:0 0 22px;color:var(--muted);font-size:16px;max-width:34em}
+.cta-row{display:flex;gap:10px;flex-wrap:wrap}
+.btn.lg{height:46px;padding:0 20px;font-size:15px}
+.scale{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:22px;font-size:12px;color:var(--muted)}
+.sc{display:flex;align-items:center;gap:6px}
+.sc i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;font-style:normal;font-weight:700;font-size:11px}
+.demo{padding:18px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.segb{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-size:13px;font-weight:600;color:var(--muted)}
+.segb[aria-pressed="true"]{background:var(--green-soft);border-color:var(--green-ink);color:var(--fg)}
+.demo-row{display:grid;grid-template-columns:18px 38px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.demo-row .rk{font-family:var(--f-num);color:var(--muted);font-size:13px}
+.badge.sm{width:38px;height:38px;font-size:16px}
+.dn b{display:block;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.dm{text-align:right;font-size:12px;color:var(--muted);line-height:1.35}
+.dm b{display:block;font-family:var(--f-num);font-size:16px;color:var(--mustard-ink)}
+.demo .btn{width:100%;margin-top:4px}
+.intro-sec{padding-block:26px}
+.sec-title{margin:0 0 4px;font-size:22px;letter-spacing:-.01em}
+.sec-sub{margin:0 0 16px;color:var(--muted);max-width:40em}
+.wbar{display:flex;gap:3px;margin-bottom:16px}
+.wseg{background:var(--green-soft);border-radius:8px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;min-width:0;line-height:1.3}
+.wseg b{font-size:14px}
+.wseg span{font-size:12px;color:var(--muted)}
+.wcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;font-size:14px}
+.wcols h3{margin:0 0 6px;font-size:14px}
+.wcols ul{margin:0;padding-left:18px;color:var(--muted)}
+.formula{margin-top:18px;background:var(--surface-2);border-radius:10px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline}
+.formula .fm{font-weight:600;font-size:15px}
+.formula .fx{color:var(--muted);font-size:14px}
+.aud{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.aud .panel{display:flex;flex-direction:column;gap:12px}
+.aud .quote{margin:0;font-size:17px;line-height:1.5;font-weight:500;text-wrap:balance}
+.aud ul{margin:0;padding-left:18px;color:var(--muted);font-size:14px;display:grid;gap:4px}
+.aud .btn{align-self:flex-start;margin-top:auto}
+@media (max-width:860px){.intro-hero{grid-template-columns:1fr}.aud{grid-template-columns:1fr}}
+@media (max-width:960px){.filters{grid-template-columns:1fr 1fr}.filters .f-search{grid-column:1/-1}.brand-layout{grid-template-columns:1fr}.result{position:static}}
+@media (max-width:520px){.filters{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}.points{margin-left:0}.head{gap:10px}.coupon-track{width:80px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+</head>
+<body>
+<header>
+  <div class="wrap head">
+    <a class="logo" id="logoLink" href="#intro" aria-label="그린픽 소개로 이동"><div class="logo-mark" aria-hidden="true">G</div><div>그린픽<small>화장품 친환경 지수 비교</small></div></a>
+    <div class="tabs" role="tablist" aria-label="이용 모드">
+      <button class="tab" role="tab" id="tab-intro" aria-selected="true" aria-controls="view-intro">소개</button>
+      <button class="tab" role="tab" id="tab-consumer" aria-selected="false" aria-controls="view-consumer">소비자</button>
+      <button class="tab" role="tab" id="tab-brand" aria-selected="false" aria-controls="view-brand">브랜드</button>
+    </div>
+    <div class="points" title="모의 구매로 적립한 그린 포인트"><span class="dot"></span><span>그린 포인트 <span class="num" id="pointsVal">0</span>P</span></div>
+  </div>
+</header>
+
+<main>
+  <!-- 소개 탭 -->
+  <section id="view-intro" role="tabpanel" aria-labelledby="tab-intro">
+    <div class="wrap">
+      <div class="intro-hero">
+        <div class="intro-copy">
+          <span class="kicker">원료 · 제조 · 유통 · 폐기 4단계 평가</span>
+          <h1>친환경 화장품, 가격과 환경성을 한 번에 비교하세요</h1>
+          <p>그린픽은 화장품의 원료부터 폐기까지 환경영향을 하나의 등급으로 보여 줍니다. 1만 원당 환경점수로 정렬하면 내 예산 안에서 가장 나은 제품이 먼저 보여요.</p>
+          <div class="cta-row">
+            <button class="btn primary lg" type="button" data-go="consumer">제품 비교 시작하기</button>
+            <button class="btn lg" type="button" data-go="brand">내 제품 평가하기</button>
+          </div>
+          <div class="scale" aria-label="등급 기준">
+            <span class="sc"><i style="background:var(--gA)">A</i>85점 이상</span>
+            <span class="sc"><i style="background:var(--gB)">B</i>70점</span>
+            <span class="sc"><i style="background:var(--gC)">C</i>55점</span>
+            <span class="sc"><i style="background:var(--gD)">D</i>40점</span>
+            <span class="sc"><i style="background:var(--gE)">E</i>40점 미만</span>
+          </div>
+        </div>
+        <div class="panel demo">
+          <h2>카테고리별 가성비 환경지수 TOP 3</h2>
+          <p class="sub" style="margin-bottom:12px">1만 원을 쓸 때 얻는 환경점수가 높은 순서예요. 등급이 높아도 비싸면 순위가 내려갑니다.</p>
+          <div class="seg" id="demoCats" role="group" aria-label="카테고리 선택"></div>
+          <div id="demoRows"></div>
+          <button class="btn" id="demoMore" type="button"></button>
+        </div>
+      </div>
+
+      <div class="intro-sec">
+        <h2 class="sec-title">이렇게 평가해요</h2>
+        <p class="sec-sub">네 단계를 각각 0~100점으로 매기고 가중치를 곱해 종합점수를 만듭니다. 칸의 너비가 가중치예요.</p>
+        <div class="wbar" id="wbar"></div>
+        <div class="wcols" id="wcols"></div>
+        <div class="formula" id="formula"></div>
+      </div>
+
+      <div class="intro-sec">
+        <h2 class="sec-title">이런 분을 위해 만들었어요</h2>
+        <p class="sec-sub">같은 데이터를 소비자는 고르는 데, 브랜드는 증명하는 데 씁니다.</p>
+        <div class="aud">
+          <article class="panel">
+            <span class="kicker">소비자 · 합리적 소비 지향 대학생</span>
+            <p class="quote">친환경 제품을 사고 싶지만, 기업이 주장하는 친환경성을 어떻게 믿어야 할지 모르겠어.</p>
+            <ul>
+              <li>가성비 환경지수 순으로 정렬해 예산 안에서 가장 나은 제품을 찾아요.</li>
+              <li>제품 3개를 담아 원료·제조·유통·폐기 점수를 나란히 비교해요.</li>
+              <li>모의 구매하면 등급에 따라 그린 포인트가 쌓여요.</li>
+            </ul>
+            <button class="btn primary" type="button" data-go="consumer">제품 비교 시작하기</button>
+          </article>
+          <article class="panel">
+            <span class="kicker">브랜드 · 친환경 화장품 스타트업</span>
+            <p class="quote">우리 제품은 실제로 환경을 고려해서 만들었는데, 소비자들이 그 차이를 알아주지 못해.</p>
+            <ul>
+              <li>체크리스트에 답하면 4단계 점수와 종합 등급이 바로 나와요.</li>
+              <li>같은 카테고리 평균과 비교해 강점 단계를 알려 줘요.</li>
+              <li>입점 등록하면 소비자 목록에 신규 친환경 브랜드 배지로 보여요.</li>
+            </ul>
+            <button class="btn primary" type="button" data-go="brand">내 제품 평가하기</button>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 소비자 탭 -->
+  <section id="view-consumer" role="tabpanel" aria-labelledby="tab-consumer" hidden>
+    <div class="wrap">
+      <div class="filters">
+        <div class="field f-search"><label class="label" for="q">검색</label><input class="input" id="q" type="search" placeholder="제품명 또는 브랜드"></div>
+        <div class="field"><label class="label" for="cat">카테고리</label>
+          <select class="select" id="cat"><option value="">전체</option><option>스킨케어</option><option>선크림</option><option>클렌징</option><option>립·메이크업</option></select></div>
+        <div class="field"><label class="label" for="maxPrice">최대 가격</label>
+          <div class="range-row"><input type="range" id="maxPrice" min="5000" max="50000" step="1000" value="50000"><output class="num" id="maxPriceOut" for="maxPrice">50,000원</output></div></div>
+        <div class="field"><span class="label" id="gradeLabel">등급</span>
+          <div class="grade-checks" role="group" aria-labelledby="gradeLabel" id="gradeChecks"></div></div>
+        <div class="field"><label class="label" for="sort">정렬</label>
+          <select class="select" id="sort"><option value="value">가성비 환경지수순</option><option value="score">환경점수 높은순</option><option value="price">가격 낮은순</option></select></div>
+      </div>
+      <div class="statusbar">
+        <span id="resultCount"></span>
+        <div class="coupon"><span id="couponText"></span><div class="coupon-track" aria-hidden="true"><div class="coupon-fill" id="couponFill"></div></div></div>
+      </div>
+      <div class="grid" id="grid"></div>
+    </div>
+  </section>
+
+  <!-- 브랜드 탭 -->
+  <section id="view-brand" role="tabpanel" aria-labelledby="tab-brand" hidden>
+    <div class="wrap brand-layout">
+      <form class="panel" id="brandForm" novalidate>
+        <h2>제품 환경성 자가진단</h2>
+        <p class="sub">해당하는 항목을 체크하면 단계별 점수와 종합 등급이 바로 계산됩니다. 예시 값이 채워져 있으니 내 제품 정보로 바꿔 입력하세요.</p>
+        <div class="form-grid">
+          <div class="field"><label class="label" for="bBrand">브랜드명</label><input class="input" id="bBrand" value="숲결 코스메틱"></div>
+          <div class="field"><label class="label" for="bName">제품명</label><input class="input" id="bName" value="쑥 진정 세럼"></div>
+          <div class="field"><label class="label" for="bCat">카테고리</label>
+            <select class="select" id="bCat"><option>스킨케어</option><option>선크림</option><option>클렌징</option><option>립·메이크업</option></select></div>
+          <div class="field"><label class="label" for="bPrice">판매가 (원)</label><input class="input num" id="bPrice" inputmode="numeric" value="22000"></div>
+        </div>
+        <div id="checklist"></div>
+        <p class="err" id="bErr" role="alert"></p>
+        <button class="btn primary" type="submit" style="width:100%;height:44px">입점 등록</button>
+        <p class="hint">등록하면 소비자 탭 목록에 ‘신규 친환경 브랜드’ 배지와 함께 노출됩니다.</p>
+      </form>
+
+      <aside class="panel result" aria-live="polite">
+        <h2>진단 결과</h2>
+        <p class="sub" id="rTitle">숲결 코스메틱 · 쑥 진정 세럼</p>
+        <div class="gauge-row">
+          <div class="gauge" id="gauge"><div class="gauge-in"><div><b id="rTotal">0</b><br><span>/ 100점</span></div></div></div>
+          <div class="big-grade">종합 등급<strong id="rGrade">E</strong><span id="rValue"></span></div>
+        </div>
+        <div class="bars" id="rBars"></div>
+        <div class="insight" id="rInsight"></div>
+        <p class="hint">카테고리 평균은 현재 플랫폼에 등록된 같은 카테고리 제품 기준입니다.</p>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <details id="criteria">
+      <summary>등급 산정 기준</summary>
+      <div class="crit">
+        <div>
+          <h4>단계별 가중치</h4>
+          <table class="wtable"><tbody>
+            <tr><td>원료</td><td>30%</td></tr><tr><td>제조</td><td>25%</td></tr>
+            <tr><td>유통</td><td>20%</td></tr><tr><td>폐기</td><td>25%</td></tr>
+          </tbody></table>
+          <p class="note">등급: A 85점 이상 · B 70 · C 55 · D 40 · E 40 미만</p>
+        </div>
+        <div>
+          <h4>가성비 환경지수</h4>
+          <ul><li>종합점수 ÷ (가격 ÷ 10,000)</li><li>1만 원을 쓸 때 얻는 환경점수입니다.</li><li>같은 등급이라면 저렴할수록 높아집니다.</li></ul>
+        </div>
+        <div>
+          <h4>그린 포인트</h4>
+          <ul><li>A 300P · B 200P · C 100P · D·E 50P</li><li>1,000P마다 할인 쿠폰 단계가 올라갑니다.</li></ul>
+        </div>
+        <div id="critList"></div>
+      </div>
+    </details>
+    <div class="foot-row">
+      <span>본 기준과 제품 데이터는 수업용 가정 기준입니다. 실제 브랜드·제품과 관계없습니다.</span>
+      <button class="btn ghost" id="resetBtn" type="button">데모 데이터 초기화</button>
+    </div>
+  </div>
+</footer>
+
+<div class="cbar" id="cbar" hidden>
+  <div class="wrap cbar-in">
+    <span class="cbar-title">비교함 <span class="num" id="cCount">0</span>/3</span>
+    <div class="chips" id="chips"></div>
+    <button class="btn ghost" id="cClear" type="button">비우기</button>
+    <button class="btn primary" id="cOpen" type="button">비교 보기</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <div class="modal-head"><h2 id="mTitle">제품 비교</h2><button class="btn ghost" id="mClose" type="button" aria-label="닫기">닫기</button></div>
+    <div class="modal-body" id="mBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(function(){
+  /* ---------- 저장소: localStorage + 메모리 대체 ---------- */
+  var mem = {};
+  var store = {
+    get: function(k, d){
+      try { var v = localStorage.getItem(k); if (v !== null) return JSON.parse(v); } catch(e) {}
+      return (k in mem) ? mem[k] : d;
+    },
+    set: function(k, v){ mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} },
+    del: function(k){ delete mem[k]; try { localStorage.removeItem(k); } catch(e) {} }
+  };
+  var K = { points:'greenpick_points', compare:'greenpick_compare', brand:'greenpick_brand_products' };
+
+  /* ---------- 기준 (가정) ---------- */
+  var STAGES = [
+    { k:'raw',  label:'원료', w:0.30 },
+    { k:'mfg',  label:'제조', w:0.25 },
+    { k:'dist', label:'유통', w:0.20 },
+    { k:'disp', label:'폐기', w:0.25 }
+  ];
+  var CHECKS = {
+    raw:  [['비건 원료 사용',40],['유기농 인증 원료 50% 이상',30],['미세플라스틱 무첨가',30]],
+    mfg:  [['재생에너지 사용',40],['물 절약 공정',30],['동물실험 미실시',30]],
+    dist: [['국내 생산·근거리 유통',40],['무플라스틱 완충재',30],['리필 판매',30]],
+    disp: [['단일 소재 용기',40],['재활용 가능 등급 표시',30],['리필·회수 프로그램 운영',30]]
+  };
+  var POINTS = { A:300, B:200, C:100, D:50, E:50 };
+
+  /* ---------- 샘플 제품 (가상 브랜드) ---------- */
+  var SAMPLE = [
+    { id:'p1',  brand:'이끼정원',  name:'어성초 진정 토너',   category:'스킨케어',    price:18000, scores:{raw:92,mfg:88,dist:80,disp:90} },
+    { id:'p2',  brand:'바람결랩',  name:'데일리 수분 크림',   category:'스킨케어',    price:32000, scores:{raw:75,mfg:70,dist:60,disp:55} },
+    { id:'p3',  brand:'클린노트',  name:'히알루론 앰플',      category:'스킨케어',    price:45000, scores:{raw:88,mfg:90,dist:85,disp:92} },
+    { id:'p4',  brand:'온담',      name:'무기자차 선크림',    category:'선크림',      price:15000, scores:{raw:80,mfg:72,dist:78,disp:70} },
+    { id:'p5',  brand:'결빛',      name:'톤업 선 에센스',     category:'선크림',      price:24000, scores:{raw:60,mfg:55,dist:50,disp:35} },
+    { id:'p6',  brand:'하루소재',  name:'리필 선스틱',        category:'선크림',      price:19000, scores:{raw:86,mfg:82,dist:75,disp:95} },
+    { id:'p7',  brand:'소담리필',  name:'고체 클렌징 바',     category:'클렌징',      price:8000,  scores:{raw:84,mfg:78,dist:88,disp:96} },
+    { id:'p8',  brand:'미르베',    name:'약산성 폼 클렌저',   category:'클렌징',      price:12000, scores:{raw:58,mfg:62,dist:55,disp:40} },
+    { id:'p9',  brand:'결빛',      name:'벨벳 립 틴트',       category:'립·메이크업', price:16000, scores:{raw:45,mfg:40,dist:38,disp:25} },
+    { id:'p10', brand:'온담',      name:'비건 리필 쿠션',     category:'립·메이크업', price:28000, scores:{raw:82,mfg:74,dist:70,disp:80} }
+  ];
+
+  /* ---------- 상태 ---------- */
+  var points = Number(store.get(K.points, 0)) || 0;
+  var compare = store.get(K.compare, []);
+  var brandProducts = store.get(K.brand, []);
+  if (!Array.isArray(compare)) compare = [];
+  if (!Array.isArray(brandProducts)) brandProducts = [];
+  var grades = { A:true, B:true, C:true, D:true, E:true };
+
+  /* ---------- 계산 ---------- */
+  function total(s){ return Math.round(s.raw*0.30 + s.mfg*0.25 + s.dist*0.20 + s.disp*0.25); }
+  function grade(t){ return t>=85?'A':t>=70?'B':t>=55?'C':t>=40?'D':'E'; }
+  function valueIdx(p){ return Math.round(total(p.scores) / (p.price/10000) * 10) / 10; }
+  function all(){ return SAMPLE.concat(brandProducts); }
+  function byId(id){ return all().filter(function(p){ return p.id === id; })[0]; }
+  function fmt(n){ return Number(n).toLocaleString('ko-KR'); }
+  function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function gColor(g){ return 'var(--g' + g + ')'; }
+  function $(id){ return document.getElementById(id); }
+
+  /* ---------- 토스트 ---------- */
+  var toastTimer;
+  function toast(msg){
+    var t = $('toast'); t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.hidden = true; }, 2200);
+  }
+
+  /* ---------- 탭 ---------- */
+  var TABS = ['intro','consumer','brand'];
+  function setTab(name, fromHash){
+    if (TABS.indexOf(name) < 0) name = 'intro';
+    TABS.forEach(function(n){
+      $('tab-' + n).setAttribute('aria-selected', n === name);
+      $('view-' + n).hidden = n !== name;
+    });
+    if (name === 'intro') renderDemo();
+    renderCompareBar();
+    if (!fromHash){
+      try { if (location.hash !== '#' + name) location.hash = name; } catch(e) {}
+      window.scrollTo(0, 0);
+    }
+  }
+  TABS.forEach(function(n){ $('tab-' + n).onclick = function(){ setTab(n); }; });
+  $('logoLink').onclick = function(e){ e.preventDefault(); setTab('intro'); };
+  document.addEventListener('click', function(e){
+    var g = e.target.closest('[data-go]'); if (g) setTab(g.getAttribute('data-go'));
+  });
+  window.addEventListener('hashchange', function(){
+    var h = ''; try { h = (location.hash || '').slice(1); } catch(e) {}
+    setTab(h, true);
+  });
+
+  /* ---------- 소개 탭 ---------- */
+  var CATS = ['스킨케어','선크림','클렌징','립·메이크업'], demoCat = '선크림';
+  function renderDemo(){
+    $('demoCats').innerHTML = CATS.map(function(c){
+      return '<button type="button" class="segb" data-democat="' + c + '" aria-pressed="' + (c === demoCat) + '">' + c + '</button>';
+    }).join('');
+    var list = all().filter(function(p){ return p.category === demoCat; })
+      .sort(function(a,b){ return valueIdx(b) - valueIdx(a); }).slice(0, 3);
+    $('demoRows').innerHTML = list.length ? list.map(function(p, i){
+      var t = total(p.scores), g = grade(t);
+      return '<div class="demo-row"><span class="rk">' + (i + 1) + '</span>' +
+        '<div class="badge sm" style="background:' + gColor(g) + '" aria-label="' + g + '등급 ' + t + '점">' + g + '</div>' +
+        '<div class="dn"><span class="brand">' + esc(p.brand) + '</span><b>' + esc(p.name) + '</b></div>' +
+        '<div class="dm"><b>' + valueIdx(p).toFixed(1) + '</b><span class="num">' + fmt(p.price) + '원</span></div></div>';
+    }).join('') : '<div class="empty" style="padding:24px 12px">이 카테고리에는 아직 제품이 없어요.</div>';
+    $('demoMore').textContent = demoCat + ' 제품 전체 보기';
+  }
+  $('demoCats').addEventListener('click', function(e){
+    var b = e.target.closest('[data-democat]'); if (!b) return;
+    demoCat = b.getAttribute('data-democat'); renderDemo();
+  });
+  $('demoMore').onclick = function(){ $('cat').value = demoCat; renderGrid(); setTab('consumer'); };
+  function renderIntroStatic(){
+    $('wbar').innerHTML = STAGES.map(function(st){
+      var w = Math.round(st.w * 100);
+      return '<div class="wseg" style="flex:' + w + '"><b>' + st.label + '</b><span class="num">' + w + '%</span></div>';
+    }).join('');
+    $('wcols').innerHTML = STAGES.map(function(st){
+      return '<div><h3>' + st.label + ' 단계</h3><ul>' + CHECKS[st.k].map(function(c){ return '<li>' + c[0] + '</li>'; }).join('') + '</ul></div>';
+    }).join('');
+    var p = SAMPLE[0], t = total(p.scores);
+    $('formula').innerHTML = '<span class="label">가성비 환경지수</span><span class="num fm">종합점수 ÷ (가격 ÷ 10,000)</span>' +
+      '<span class="fx">예) ' + esc(p.name) + ' <span class="num">' + t + '점 ÷ ' + (p.price / 10000) + ' = ' + valueIdx(p).toFixed(1) + '</span></span>';
+  }
+
+  /* ---------- 필터 ---------- */
+  var gc = $('gradeChecks');
+  ['A','B','C','D','E'].forEach(function(g){
+    var l = document.createElement('label'); l.className = 'gchk';
+    l.innerHTML = '<input type="checkbox" id="g' + g + '" checked aria-label="' + g + '등급"><span>' + g + '</span>';
+    gc.appendChild(l);
+    var input = l.querySelector('input'), span = l.querySelector('span');
+    function paint(){ span.style.background = input.checked ? gColor(g) : ''; }
+    paint();
+    input.addEventListener('change', function(){ grades[g] = input.checked; paint(); renderGrid(); });
+  });
+  ['q','cat','sort'].forEach(function(id){ $(id).addEventListener('input', renderGrid); });
+  $('maxPrice').addEventListener('input', function(){ $('maxPriceOut').textContent = fmt(this.value) + '원'; renderGrid(); });
+
+  /* ---------- 카드 목록 ---------- */
+  function renderGrid(highlightId){
+    var q = $('q').value.trim().toLowerCase(), cat = $('cat').value, max = Number($('maxPrice').value), sort = $('sort').value;
+    var list = all().filter(function(p){
+      var g = grade(total(p.scores));
+      return (!cat || p.category === cat) && p.price <= max && grades[g] &&
+        (!q || (p.name + ' ' + p.brand).toLowerCase().indexOf(q) > -1);
+    });
+    list.sort(function(a,b){
+      if (sort === 'price') return a.price - b.price;
+      if (sort === 'score') return total(b.scores) - total(a.scores);
+      return valueIdx(b) - valueIdx(a);
+    });
+    $('resultCount').innerHTML = '제품 <b class="num">' + list.length + '</b>개';
+    var grid = $('grid');
+    if (!list.length){
+      grid.innerHTML = '<div class="empty">조건에 맞는 제품이 없어요. 가격 범위를 넓히거나 등급 필터를 다시 선택해 보세요.</div>';
+      return;
+    }
+    grid.innerHTML = list.map(cardHTML).join('');
+    if (highlightId){
+      var el = document.querySelector('[data-card="' + highlightId + '"]');
+      if (el){ el.classList.add('flash'); el.scrollIntoView({behavior:'smooth', block:'center'}); setTimeout(function(){ el.classList.remove('flash'); }, 2600); }
+    }
+  }
+  function barsHTML(s){
+    return '<div class="bars">' + STAGES.map(function(st){
+      return '<div class="bar-row"><span>' + st.label + '</span><div class="bar"><i style="width:' + s[st.k] + '%"></i></div><b>' + s[st.k] + '</b></div>';
+    }).join('') + '</div>';
+  }
+  function cardHTML(p){
+    var t = total(p.scores), g = grade(t), inC = compare.indexOf(p.id) > -1;
+    return '<article class="card" data-card="' + p.id + '">' +
+      (p.isNew ? '<span class="new-tag">신규 친환경 브랜드</span>' : '') +
+      '<div class="card-top"><div class="card-title"><div class="brand">' + esc(p.brand) + '</div><div class="pname">' + esc(p.name) + '</div><div class="cat">' + esc(p.category) + '</div></div>' +
+      '<div class="badge" style="background:' + gColor(g) + '" aria-label="' + g + '등급 ' + t + '점">' + g + '<small>' + t + '</small></div></div>' +
+      barsHTML(p.scores) +
+      '<div class="metrics"><span class="price">' + fmt(p.price) + '원</span><span class="vidx">가성비 환경지수<b>' + valueIdx(p).toFixed(1) + '</b></span></div>' +
+      '<div class="actions"><button class="btn' + (inC ? ' on' : '') + '" type="button" data-act="compare" data-id="' + p.id + '" aria-pressed="' + inC + '">' + (inC ? '비교 담김' : '비교 담기') + '</button>' +
+      '<button class="btn primary" type="button" data-act="buy" data-id="' + p.id + '">구매하기</button></div>' +
+      '</article>';
+  }
+  $('grid').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-act]'); if (!b) return;
+    var id = b.getAttribute('data-id');
+    if (b.getAttribute('data-act') === 'compare') toggleCompare(id); else buy(id);
+  });
+
+  /* ---------- 모의 구매 & 포인트 ---------- */
+  function buy(id){
+    var p = byId(id); if (!p) return;
+    var g = grade(total(p.scores)), add = POINTS[g], before = Math.floor(points/1000);
+    points += add; store.set(K.points, points); renderPoints();
+    var after = Math.floor(points/1000);
+    toast(after > before ? '모의 구매 완료 · ' + add + 'P 적립! 할인 쿠폰 ' + after + '단계에 도달했어요' : '모의 구매 완료 · ' + g + '등급 제품으로 ' + add + 'P 적립');
+  }
+  function renderPoints(){
+    $('pointsVal').textContent = fmt(points);
+    var tier = Math.floor(points/1000), rest = 1000 - points % 1000;
+    $('couponText').innerHTML = '할인 쿠폰 <b>' + tier + '단계</b> · 다음 단계까지 <b class="num">' + fmt(rest) + '</b>P';
+    $('couponFill').style.width = (points % 1000) / 10 + '%';
+  }
+
+  /* ---------- 비교 ---------- */
+  function toggleCompare(id){
+    var i = compare.indexOf(id);
+    if (i > -1) compare.splice(i, 1);
+    else {
+      if (compare.length >= 3){ toast('비교함에는 최대 3개까지 담을 수 있어요'); return; }
+      compare.push(id);
+    }
+    store.set(K.compare, compare); renderGrid(); renderCompareBar();
+  }
+  function renderCompareBar(){
+    compare = compare.filter(function(id){ return !!byId(id); });
+    var show = compare.length > 0 && !$('view-consumer').hidden;
+    $('cbar').hidden = !show;
+    $('cCount').textContent = compare.length;
+    $('chips').innerHTML = compare.map(function(id){
+      var p = byId(id);
+      return '<span class="chip"><span>' + esc(p.name) + '</span><button type="button" data-rm="' + id + '" aria-label="' + esc(p.name) + ' 빼기">×</button></span>';
+    }).join('');
+    $('cOpen').disabled = compare.length < 2;
+    $('cOpen').title = compare.length < 2 ? '2개 이상 담으면 비교할 수 있어요' : '';
+  }
+  $('chips').addEventListener('click', function(e){ var b = e.target.closest('[data-rm]'); if (b) toggleCompare(b.getAttribute('data-rm')); });
+  $('cClear').onclick = function(){ compare = []; store.set(K.compare, compare); renderGrid(); renderCompareBar(); closeModal(); };
+  $('cOpen').onclick = openModal;
+  $('mClose').onclick = closeModal;
+  $('overlay').addEventListener('click', function(e){ if (e.target === this) closeModal(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeModal(); });
+
+  function openModal(){
+    var ps = compare.map(byId);
+    if (ps.length < 2){ toast('2개 이상 담으면 비교할 수 있어요'); return; }
+    var bestVal = Math.max.apply(null, ps.map(valueIdx));
+    var h = '<div class="ctable-wrap"><table class="ctable"><thead><tr><th scope="col"></th>' + ps.map(function(p){
+      var t = total(p.scores), g = grade(t);
+      return '<th scope="col"><div style="display:flex;gap:10px;align-items:center"><div class="badge" style="width:38px;height:38px;font-size:16px;background:' + gColor(g) + '">' + g + '</div><div><div class="brand">' + esc(p.brand) + '</div><div style="font-weight:600">' + esc(p.name) + '</div></div></div></th>';
+    }).join('') + '</tr></thead><tbody>';
+    h += '<tr><th scope="row">종합점수</th>' + ps.map(function(p){ return '<td class="num" style="font-weight:600">' + total(p.scores) + '점</td>'; }).join('') + '</tr>';
+    STAGES.forEach(function(st){
+      var best = Math.max.apply(null, ps.map(function(p){ return p.scores[st.k]; }));
+      h += '<tr><th scope="row">' + st.label + ' <span class="num">' + Math.round(st.w*100) + '%</span></th>' + ps.map(function(p){
+        var v = p.scores[st.k];
+        return '<td><div class="cbars' + (v === best ? ' best' : '') + '"><div class="bar"><i style="width:' + v + '%"></i></div><b>' + v + '</b></div></td>';
+      }).join('') + '</tr>';
+    });
+    h += '<tr><th scope="row">가격</th>' + ps.map(function(p){ return '<td class="num">' + fmt(p.price) + '원</td>'; }).join('') + '</tr>';
+    h += '<tr><th scope="row">가성비 환경지수</th>' + ps.map(function(p){
+      var v = valueIdx(p);
+      return '<td><span class="num" style="font-weight:600">' + v.toFixed(1) + '</span>' + (v === bestVal ? '<br><span class="flag">가성비 최고</span>' : '') + '</td>';
+    }).join('') + '</tr></tbody></table></div>';
+    h += '<p class="note">단계별 최고점은 노란색으로 표시됩니다. 가성비 환경지수는 1만 원당 환경점수입니다.</p>';
+    $('mBody').innerHTML = h;
+    $('overlay').hidden = false;
+    $('mClose').focus();
+  }
+  function closeModal(){ $('overlay').hidden = true; }
+
+  /* ---------- 브랜드 자가진단 ---------- */
+  var DEFAULT_CHECKED = ['raw-0','raw-2','mfg-2','dist-0','disp-0','disp-1'];
+  var cl = $('checklist'), critHTML = '';
+  STAGES.forEach(function(st){
+    var box = document.createElement('div'); box.className = 'stage';
+    box.innerHTML = '<div class="stage-head"><h3>' + st.label + ' 단계 <span style="color:var(--muted);font-weight:400;font-size:12px">가중치 ' + Math.round(st.w*100) + '%</span></h3><span id="s-' + st.k + '">0 / 100</span></div>' +
+      CHECKS[st.k].map(function(c, i){
+        var id = st.k + '-' + i;
+        return '<label class="check" for="c-' + id + '"><input type="checkbox" id="c-' + id + '" data-stage="' + st.k + '" data-pts="' + c[1] + '"' + (DEFAULT_CHECKED.indexOf(id) > -1 ? ' checked' : '') + '><span>' + c[0] + '</span><span class="pts">+' + c[1] + '</span></label>';
+      }).join('');
+    cl.appendChild(box);
+    critHTML += '<li>' + st.label + ': ' + CHECKS[st.k].map(function(c){ return c[0] + '(' + c[1] + ')'; }).join(', ') + '</li>';
+  });
+  $('critList').innerHTML = '<h4>자가진단 체크리스트 (단계별 100점)</h4><ul>' + critHTML + '</ul>';
+
+  function brandScores(){
+    var s = { raw:0, mfg:0, dist:0, disp:0 };
+    cl.querySelectorAll('input:checked').forEach(function(i){ s[i.getAttribute('data-stage')] += Number(i.getAttribute('data-pts')); });
+    return s;
+  }
+  function parsePrice(){ var v = $('bPrice').value.replace(/[,\s원]/g, ''); return /^\d+$/.test(v) ? Number(v) : NaN; }
+
+  function renderBrand(){
+    var s = brandScores(), t = total(s), g = grade(t), cat = $('bCat').value, price = parsePrice();
+    STAGES.forEach(function(st){ $('s-' + st.k).textContent = s[st.k] + ' / 100'; });
+    $('rTotal').textContent = t; $('rGrade').textContent = g; $('rGrade').style.color = gColor(g);
+    $('gauge').style.background = 'conic-gradient(' + gColor(g) + ' ' + (t*3.6) + 'deg, var(--surface-2) 0)';
+    $('rValue').textContent = price > 0 ? '가성비 환경지수 ' + (Math.round(t/(price/10000)*10)/10).toFixed(1) : '';
+    var b = $('bBrand').value.trim() || '브랜드명', n = $('bName').value.trim() || '제품명';
+    $('rTitle').textContent = b + ' · ' + n;
+    $('rBars').innerHTML = barsHTML(s).replace('<div class="bars">','').replace(/<\/div>$/,'');
+
+    var peers = all().filter(function(p){ return p.category === cat; });
+    var msg;
+    if (!cl.querySelector('input:checked')) msg = '체크리스트를 선택하면 강점 단계를 알려드려요.';
+    else if (!peers.length) msg = '아직 같은 카테고리 제품이 없어 비교할 평균이 없어요.';
+    else {
+      var best = null;
+      STAGES.forEach(function(st){
+        var avg = peers.reduce(function(a,p){ return a + p.scores[st.k]; }, 0) / peers.length;
+        var d = Math.round(s[st.k] - avg);
+        if (!best || d > best.d) best = { label:st.label, d:d, avg:Math.round(avg) };
+      });
+      msg = best.d > 0
+        ? '<b>' + cat + '</b> 평균보다 <b>' + best.label + ' 단계가 ' + best.d + '점 높아요</b> (평균 ' + best.avg + '점). 제품 소개에서 이 점을 가장 먼저 보여주세요.'
+        : '모든 단계가 <b>' + cat + '</b> 평균 이하예요. 평균과 가장 가까운 단계는 <b>' + best.label + '</b>(' + best.d + '점)입니다. 체크리스트 중 개선 가능한 항목을 살펴보세요.';
+    }
+    $('rInsight').innerHTML = msg;
+  }
+  $('brandForm').addEventListener('input', renderBrand);
+  $('brandForm').addEventListener('change', renderBrand);
+  $('brandForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    var b = $('bBrand').value.trim(), n = $('bName').value.trim(), price = parsePrice(), err = $('bErr');
+    if (!b || !n){ err.textContent = '브랜드명과 제품명을 모두 입력해 주세요.'; return; }
+    if (!(price >= 1000 && price <= 1000000)){ err.textContent = '판매가는 1,000원 이상 1,000,000원 이하의 숫자로 입력해 주세요.'; return; }
+    if (!cl.querySelector('input:checked')){ err.textContent = '체크리스트에서 해당하는 항목을 하나 이상 선택해 주세요.'; return; }
+    err.textContent = '';
+    var p = { id:'b' + Date.now(), brand:b, name:n, category:$('bCat').value, price:price, scores:brandScores(), isNew:true };
+    brandProducts.push(p); store.set(K.brand, brandProducts);
+    // 새 제품이 보이도록 필터 초기화
+    $('q').value = ''; $('cat').value = ''; $('maxPrice').value = 50000; $('maxPriceOut').textContent = '50,000원';
+    ['A','B','C','D','E'].forEach(function(g){ var i = $('g' + g); i.checked = true; grades[g] = true; i.dispatchEvent(new Event('change')); });
+    setTab('consumer'); renderGrid(p.id); renderBrand();
+    toast(n + ' 입점 등록 완료 · ' + grade(total(p.scores)) + '등급으로 노출됩니다');
+  });
+
+  /* ---------- 초기화 ---------- */
+  var resetArmed = false, resetTimer;
+  $('resetBtn').onclick = function(){
+    var btn = this;
+    if (!resetArmed){
+      resetArmed = true; btn.textContent = '한 번 더 누르면 초기화돼요';
+      resetTimer = setTimeout(function(){ resetArmed = false; btn.textContent = '데모 데이터 초기화'; }, 3000);
+      return;
+    }
+    clearTimeout(resetTimer); resetArmed = false; btn.textContent = '데모 데이터 초기화';
+    store.del(K.points); store.del(K.compare); store.del(K.brand);
+    points = 0; compare = []; brandProducts = [];
+    closeModal(); renderPoints(); renderGrid(); renderCompareBar(); renderBrand(); renderDemo();
+    toast('포인트, 비교함, 등록 제품을 초기화했어요');
+  };
+
+  /* ---------- 시작 ---------- */
+  renderPoints(); renderGrid(); renderCompareBar(); renderBrand(); renderIntroStatic();
+  setTab((function(){ try { return (location.hash || '').slice(1); } catch(e) { return ''; } })(), true);
+})();
+</script>
+
+</body>
+</html>

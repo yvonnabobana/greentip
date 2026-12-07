@@ -1,0 +1,8 @@
+{
+  "name": "그린픽 GreenPick",
+  "description": "화장품 친환경 지수 비교 서비스 그린픽(GreenPick)과 Gemini 기반 안내 챗봇",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
